@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('admin.slots_list') }}" class="btn btn-link mb-3">← К списку слотов</a>
+<h2 class="mb-3">{{ title }}</h2>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <form method="post" novalidate>
+                    {{ form.hidden_tag() }}
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            {{ form.date.label(class="form-label") }}
+                            {{ form.date(class="form-control" + (' is-invalid' if form.date.errors else '')) }}
+                            {% for e in form.date.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            {{ form.start_time.label(class="form-label") }}
+                            {{ form.start_time(class="form-control" + (' is-invalid' if form.start_time.errors else '')) }}
+                            {% for e in form.start_time.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            {{ form.duration_minutes.label(class="form-label") }}
+                            {{ form.duration_minutes(class="form-control" + (' is-invalid' if form.duration_minutes.errors else '')) }}
+                            {% for e in form.duration_minutes.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            {{ form.max_orders.label(class="form-label") }}
+                            {{ form.max_orders(class="form-control" + (' is-invalid' if form.max_orders.errors else '')) }}
+                            {% for e in form.max_orders.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="form-check mb-3">
+                        {{ form.is_blocked(class="form-check-input") }}
+                        {{ form.is_blocked.label(class="form-check-label") }}
+                    </div>
+                    {{ form.submit(class="btn btn-primary") }}
+                    <a href="{{ url_for('admin.slots_list') }}" class="btn btn-link">Отмена</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

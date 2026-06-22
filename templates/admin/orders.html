@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Заявки — админ{% endblock %}
+
+{% block content %}
+<h2 class="mb-3">Заявки</h2>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <label class="form-label">Статус</label>
+        <select name="status" class="form-select">
+            <option value="">Все</option>
+            {% for code, label in statuses %}
+                <option value="{{ code }}" {% if status_filter == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">Дата</label>
+        <input type="date" name="date" value="{{ date_filter }}" class="form-control">
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+        <button class="btn btn-primary me-2">Фильтр</button>
+        <a href="{{ url_for('admin.orders_list') }}" class="btn btn-outline-secondary">Сброс</a>
+    </div>
+</form>
+
+{% if orders %}
+    <div class="table-responsive">
+        <table class="table table-bordered bg-white align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>Дата/время</th>
+                    <th>Клиент</th>
+                    <th>Услуга</th>
+                    <th>Авто</th>
+                    <th>Статус</th>
+                    <th>Мастер</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in orders %}
+                <tr>
+                    <td>{{ o.id }}</td>
+                    <td>
+                        {{ o.slot.date.strftime("%d.%m.%Y") }}<br>
+                        <small class="text-muted">{{ o.slot.start_time.strftime("%H:%M") }}</small>
+                    </td>
+                    <td>
+                        {{ o.user.name or "—" }}<br>
+                        <small class="text-muted">{{ o.user.email }}</small>
+                        {% if o.user.phone %}<br><small>{{ o.user.phone }}</small>{% endif %}
+                    </td>
+                    <td>{{ o.service.name }}</td>
+                    <td>
+                        {{ o.car_brand }} {{ o.car_model }}
+                        {% if o.car_number %}<br><small class="text-muted">{{ o.car_number }}</small>{% endif %}
+                    </td>
+                    <td>
+                        <span class="badge
+                            {% if o.status == 'new' %}bg-secondary
+                            {% elif o.status == 'accepted' %}bg-info text-dark
+                            {% elif o.status == 'in_progress' %}bg-warning text-dark
+                            {% elif o.status == 'ready' %}bg-primary
+                            {% elif o.status == 'completed' %}bg-success
+                            {% elif o.status == 'cancelled' %}bg-danger
+                            {% else %}bg-light text-dark{% endif %}">
+                            {{ o.status_label }}
+                        </span>
+                    </td>
+                    <td>{{ o.master or "—" }}</td>
+                    <td class="text-nowrap">
+                        <a href="{{ url_for('admin.order_detail', order_id=o.id) }}"
+                           class="btn btn-sm btn-outline-primary">Открыть</a>
+                        <form method="post" action="{{ url_for('admin.order_delete', order_id=o.id) }}"
+                              class="d-inline" onsubmit="return confirm('Удалить заявку №{{ o.id }}?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-danger">Удалить</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <div class="alert alert-info">Заявок не найдено.</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ "Изменить авто" if car else "Новое авто" }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-3">
+        {% set active = 'cars' %}
+        {% include "client/_cabinet_sidebar.html" with context %}
+    </div>
+
+    <div class="col-lg-9">
+        <h2 class="mb-3">{{ "Изменить авто" if car else "Новое авто" }}</h2>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <form method="post" novalidate>
+                    {{ form.hidden_tag() }}
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            {{ form.brand.label(class="form-label") }}
+                            {{ form.brand(class="form-control" + (' is-invalid' if form.brand.errors else ''),
+                                          placeholder="Toyota") }}
+                            {% for e in form.brand.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            {{ form.model.label(class="form-label") }}
+                            {{ form.model(class="form-control" + (' is-invalid' if form.model.errors else ''),
+                                          placeholder="Corolla") }}
+                            {% for e in form.model.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        {{ form.number.label(class="form-label") }}
+                        {{ form.number(class="form-control" + (' is-invalid' if form.number.errors else ''),
+                                       placeholder="А123БВ77") }}
+                        {% for e in form.number.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                    </div>
+
+                    <div class="mb-3">
+                        {{ form.note.label(class="form-label") }}
+                        {{ form.note(class="form-control" + (' is-invalid' if form.note.errors else ''),
+                                     placeholder="Зимняя резина / служебная / жены") }}
+                        {% for e in form.note.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                    </div>
+
+                    {{ form.submit(class="btn btn-primary") }}
+                    <a href="{{ url_for('client.cars_list') }}" class="btn btn-link">Отмена</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

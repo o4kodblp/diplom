@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Услуги — админ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Услуги</h2>
+    <a href="{{ url_for('admin.service_new') }}" class="btn btn-primary">+ Новая услуга</a>
+</div>
+
+{% if services %}
+    <div class="table-responsive">
+        <table class="table table-bordered bg-white align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th></th>
+                    <th>Название</th>
+                    <th>Цена</th>
+                    <th>Активна</th>
+                    <th>Заявок</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in services %}
+                <tr>
+                    <td>{{ s.id }}</td>
+                    <td style="width: 80px;">
+                        {% if s.image_url %}
+                            <img src="{{ s.image_url }}" alt=""
+                                 style="width: 60px; height: 40px; object-fit: cover; border-radius: 4px;"
+                                 onerror="this.style.display='none'">
+                        {% elif s.icon %}
+                            <i class="bi {{ s.icon }} fs-3 text-warning"></i>
+                        {% else %}
+                            <i class="bi bi-tools fs-3 text-muted"></i>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="fw-semibold">{{ s.name }}</div>
+                        {% if s.description %}<small class="text-muted">{{ s.description }}</small>{% endif %}
+                    </td>
+                    <td>от {{ "%.0f"|format(s.price) }} ₽</td>
+                    <td>
+                        {% if s.is_active %}
+                            <span class="badge bg-success">да</span>
+                        {% else %}
+                            <span class="badge bg-secondary">нет</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ s.orders|length }}</td>
+                    <td class="text-nowrap">
+                        <a href="{{ url_for('admin.service_edit', service_id=s.id) }}"
+                           class="btn btn-sm btn-outline-primary">Изменить</a>
+                        <form method="post" action="{{ url_for('admin.service_delete', service_id=s.id) }}"
+                              class="d-inline" onsubmit="return confirm('Удалить услугу «{{ s.name }}»?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-danger">Удалить</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <div class="alert alert-info">Услуг пока нет.</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Услуги{% endblock %}
+
+{% block content %}
+<div class="text-center mb-5 mt-3">
+    <h1 class="fw-bold"><i class="bi bi-grid-3x3-gap-fill text-warning me-2"></i>Наши услуги</h1>
+    <p class="text-muted">Выберите услугу — и записывайтесь на удобное время</p>
+</div>
+
+{% if services %}
+    <div class="row g-4">
+        {% for s in services %}
+            {% include "_service_card.html" %}
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="alert alert-info">Услуг пока нет.</div>
+{% endif %}
+{% endblock %}

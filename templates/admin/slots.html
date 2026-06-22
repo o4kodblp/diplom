@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Слоты — админ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Рабочие слоты</h2>
+    <div>
+        {% if show_past %}
+            <a href="{{ url_for('admin.slots_list') }}" class="btn btn-outline-secondary me-2">Скрыть прошедшие</a>
+        {% else %}
+            <a href="{{ url_for('admin.slots_list', past=1) }}" class="btn btn-outline-secondary me-2">Показать прошедшие</a>
+        {% endif %}
+        <a href="{{ url_for('admin.slot_new') }}" class="btn btn-primary">+ Новый слот</a>
+    </div>
+</div>
+
+{% if slots %}
+    <div class="table-responsive">
+        <table class="table table-bordered bg-white align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>Дата</th>
+                    <th>Время</th>
+                    <th>Длит.</th>
+                    <th>Макс.</th>
+                    <th>Заявок</th>
+                    <th>Состояние</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in slots %}
+                <tr class="{% if s.is_in_past %}text-muted{% endif %}">
+                    <td>{{ s.id }}</td>
+                    <td>{{ s.date.strftime("%d.%m.%Y") }}</td>
+                    <td>{{ s.start_time.strftime("%H:%M") }}–{{ s.end_time.strftime("%H:%M") }}</td>
+                    <td>{{ s.duration_minutes }} мин</td>
+                    <td>{{ s.max_orders }}</td>
+                    <td>{{ s.active_orders_count }}</td>
+                    <td>
+                        {% if s.is_blocked %}
+                            <span class="badge bg-danger">заблокирован</span>
+                        {% elif s.is_in_past %}
+                            <span class="badge bg-secondary">прошёл</span>
+                        {% elif s.is_free %}
+                            <span class="badge bg-success">свободен</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">занят</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-nowrap">
+                        <a href="{{ url_for('admin.slot_edit', slot_id=s.id) }}"
+                           class="btn btn-sm btn-outline-primary">Изменить</a>
+                        <form method="post" action="{{ url_for('admin.slot_toggle_block', slot_id=s.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-warning">
+                                {% if s.is_blocked %}Разблок.{% else %}Блок.{% endif %}
+                            </button>
+                        </form>
+                        <form method="post" action="{{ url_for('admin.slot_delete', slot_id=s.id) }}"
+                              class="d-inline" onsubmit="return confirm('Удалить слот?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-danger">Удалить</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <div class="alert alert-info">Слотов нет. <a href="{{ url_for('admin.slot_new') }}">Создать первый</a>.</div>
+{% endif %}
+{% endblock %}

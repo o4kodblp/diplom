@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Личные данные{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-3">
+        {% set active = 'edit' %}
+        {% include "client/_cabinet_sidebar.html" with context %}
+    </div>
+
+    <div class="col-lg-9">
+        <h2 class="mb-3">Личные данные</h2>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                {# enctype нужен для загрузки файла аватара #}
+                <form method="post" enctype="multipart/form-data" novalidate>
+                    {{ form.hidden_tag() }}
+
+                    <div class="row mb-4">
+                        <div class="col-md-4 text-center">
+                            {% if current_user.avatar_filename %}
+                                <img src="{{ url_for('static', filename='uploads/avatars/' ~ current_user.avatar_filename) }}"
+                                     alt="Аватар" class="cabinet-avatar-lg mb-2">
+                            {% else %}
+                                <div class="cabinet-avatar-lg cabinet-avatar-placeholder mb-2">
+                                    <i class="bi bi-person-fill"></i>
+                                </div>
+                            {% endif %}
+                            <div class="text-muted small">Текущий аватар</div>
+                        </div>
+
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                {{ form.avatar.label(class="form-label") }}
+                                {{ form.avatar(class="form-control" + (' is-invalid' if form.avatar.errors else '')) }}
+                                <div class="form-text">JPG, PNG, GIF или WEBP.</div>
+                                {% for e in form.avatar.errors %}
+                                    <div class="invalid-feedback">{{ e }}</div>
+                                {% endfor %}
+                            </div>
+                            {% if current_user.avatar_filename %}
+                                <div class="form-check">
+                                    {{ form.remove_avatar(class="form-check-input") }}
+                                    {{ form.remove_avatar.label(class="form-check-label") }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        {{ form.name.label(class="form-label") }}
+                        {{ form.name(class="form-control" + (' is-invalid' if form.name.errors else '')) }}
+                        {% for e in form.name.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                    </div>
+
+                    <div class="mb-3">
+                        {{ form.phone.label(class="form-label") }}
+                        {{ form.phone(class="form-control" + (' is-invalid' if form.phone.errors else ''),
+                                      placeholder="+7 (___) ___-__-__") }}
+                        {% for e in form.phone.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <input type="email" class="form-control" value="{{ current_user.email }}" disabled>
+                        <div class="form-text">Email изменить нельзя.</div>
+                    </div>
+
+                    {{ form.submit(class="btn btn-primary") }}
+                    <a href="{{ url_for('client.profile') }}" class="btn btn-link">Отмена</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

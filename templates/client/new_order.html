@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Новая заявка{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h3 class="card-title mb-3">Новая заявка</h3>
+
+                <form method="post" novalidate id="orderForm">
+                    {{ form.hidden_tag() }}
+
+                    <div class="mb-3">
+                        {{ form.service_id.label(class="form-label") }}
+                        {{ form.service_id(class="form-select" + (' is-invalid' if form.service_id.errors else '')) }}
+                        {% for e in form.service_id.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                    </div>
+
+                    {# Сохранённые авто: показываем выпадающий список только если они есть #}
+                    {% if form.saved_car_id.choices|length > 1 %}
+                        <div class="mb-3">
+                            {{ form.saved_car_id.label(class="form-label") }}
+                            {{ form.saved_car_id(class="form-select", id="savedCarSelect") }}
+                            <div class="form-text">
+                                Выберите авто из списка или
+                                <a href="{{ url_for('client.car_new') }}">добавьте новое</a>.
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-light border small mb-3">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Совет: добавьте авто в
+                            <a href="{{ url_for('client.car_new') }}">«Мои авто»</a> —
+                            в следующий раз данные подставятся автоматически.
+                        </div>
+                    {% endif %}
+
+                    <div id="carManualFields">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                {{ form.car_brand.label(class="form-label") }}
+                                {{ form.car_brand(class="form-control" + (' is-invalid' if form.car_brand.errors else ''), placeholder="Toyota") }}
+                                {% for e in form.car_brand.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                {{ form.car_model.label(class="form-label") }}
+                                {{ form.car_model(class="form-control" + (' is-invalid' if form.car_model.errors else ''), placeholder="Corolla") }}
+                                {% for e in form.car_model.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            {{ form.car_number.label(class="form-label") }}
+                            {{ form.car_number(class="form-control", placeholder="А123БВ77") }}
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            {{ form.date.label(class="form-label") }}
+                            {{ form.date(class="form-control" + (' is-invalid' if form.date.errors else ''), id="orderDate") }}
+                            {% for e in form.date.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="slotSelect">Свободное время</label>
+                            {# Сам <select> и есть поле slot_id — никаких скрытых дублёров. #}
+                            <select id="slotSelect" name="slot_id"
+                                    class="form-select{% if form.slot_id.errors %} is-invalid{% endif %}">
+                                <option value="">Сначала выберите дату</option>
+                            </select>
+                            {% for e in form.slot_id.errors %}
+                                <div class="invalid-feedback">{{ e }}</div>
+                            {% endfor %}
+                            <div class="form-text" id="slotHint">Доступные слоты подгрузятся после выбора даты.</div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        {{ form.comment.label(class="form-label") }}
+                        {{ form.comment(class="form-control", rows="3", placeholder="Опишите проблему или пожелания (опционально)") }}
+                    </div>
+
+                    {{ form.submit(class="btn btn-primary") }}
+                    <a href="{{ url_for('client.my_orders') }}" class="btn btn-link">Отмена</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Подгрузка свободных слотов через AJAX при изменении даты.
+// <select name="slot_id"> сам по себе уходит в форму — никакой синхронизации не нужно.
+(function () {
+    const dateInput = document.getElementById('orderDate');
+    const slotSelect = document.getElementById('slotSelect');
+    const hint = document.getElementById('slotHint');
+
+    // Если форма ранее не прошла валидацию, предыдущий выбор слота передан в шаблон.
+    const previouslySelected = {{ (form.slot_id.data or '') | tojson }};
+
+    function setMessageOption(message) {
+        slotSelect.innerHTML = '<option value="">' + message + '</option>';
+    }
+
+    async function loadSlots() {
+        const d = dateInput.value;
+        if (!d) {
+            setMessageOption('Сначала выберите дату');
+            return;
+        }
+        setMessageOption('Загрузка...');
+        try {
+            const resp = await fetch('/api/slots?date=' + encodeURIComponent(d));
+            const data = await resp.json();
+            if (!resp.ok) {
+                setMessageOption(data.error || 'Ошибка загрузки');
+                return;
+            }
+            if (!data.slots || data.slots.length === 0) {
+                setMessageOption('На эту дату свободных слотов нет');
+                hint.textContent = 'Попробуйте выбрать другую дату.';
+                return;
+            }
+            const opts = ['<option value="">Выберите время</option>'];
+            for (const s of data.slots) {
+                const selected = String(s.id) === String(previouslySelected) ? ' selected' : '';
+                opts.push(
+                    '<option value="' + s.id + '"' + selected + '>' +
+                        s.start_time + ' – ' + s.end_time +
+                        ' (' + s.duration_minutes + ' мин)' +
+                    '</option>'
+                );
+            }
+            slotSelect.innerHTML = opts.join('');
+            hint.textContent = 'Найдено слотов: ' + data.slots.length + '.';
+        } catch (e) {
+            setMessageOption('Ошибка загрузки');
+        }
+    }
+
+    dateInput.addEventListener('change', loadSlots);
+    // Подгружаем слоты при первом открытии страницы, если дата уже задана
+    if (dateInput.value) loadSlots();
+})();
+
+// Скрытие/показ полей "Марка/Модель/Номер" в зависимости от выбора сохранённого авто.
+// Если пользователь выбрал авто из списка — поля скрываем (данные подставятся на сервере).
+(function () {
+    const carSelect = document.getElementById('savedCarSelect');
+    const manualFields = document.getElementById('carManualFields');
+    if (!carSelect || !manualFields) return;
+
+    function toggle() {
+        const useSaved = carSelect.value && carSelect.value !== '0';
+        manualFields.style.display = useSaved ? 'none' : '';
+        // Снимаем required, чтобы браузер не блокировал submit на скрытых полях
+        manualFields.querySelectorAll('input').forEach((el) => {
+            if (useSaved) {
+                el.dataset.required = el.required ? '1' : '';
+                el.required = false;
+            } else if (el.dataset.required === '1') {
+                el.required = true;
+            }
+        });
+    }
+
+    carSelect.addEventListener('change', toggle);
+    toggle();
+})();
+</script>
+{% endblock %}

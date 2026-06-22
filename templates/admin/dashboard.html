@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block title %}Админ-панель{% endblock %}
+
+{% block content %}
+
+{# ========== Шапка: приветствие + дата + сводка по сегодня ========== #}
+<div class="admin-hero mb-4">
+    <div class="admin-hero-inner">
+        <div>
+            <div class="text-muted small text-uppercase fw-semibold">Админ-панель</div>
+            <h2 class="mb-1">Здравствуйте, {{ admin_name }}!</h2>
+            <div class="text-muted">
+                <i class="bi bi-calendar2-event me-1"></i>{{ today_str }}
+            </div>
+        </div>
+        <div class="admin-hero-chips">
+            <div class="hero-chip">
+                <div class="hero-chip-value">{{ today_counts.total }}</div>
+                <div class="hero-chip-label">Заявок на сегодня</div>
+            </div>
+            <div class="hero-chip hero-chip-warning">
+                <div class="hero-chip-value">{{ today_counts.in_progress }}</div>
+                <div class="hero-chip-label">В работе</div>
+            </div>
+            <div class="hero-chip hero-chip-primary">
+                <div class="hero-chip-value">{{ today_counts.ready }}</div>
+                <div class="hero-chip-label">К выдаче</div>
+            </div>
+            <div class="hero-chip hero-chip-muted">
+                <div class="hero-chip-value">{{ tomorrow_orders_count }}</div>
+                <div class="hero-chip-label">Завтра</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+
+    {# ========== ЛЕВАЯ КОЛОНКА ========== #}
+    <div class="col-xl-7">
+
+        {# ---------- Расписание на сегодня ---------- #}
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-clock me-2 text-warning"></i>Расписание на сегодня</h5>
+                <a href="{{ url_for('admin.slots_list') }}" class="btn btn-sm btn-link">Все слоты →</a>
+            </div>
+            <div class="card-body p-0">
+                {% if today_slots %}
+                    <ul class="timeline list-unstyled m-0">
+                        {% for slot in today_slots %}
+                            {% set busy_orders = slot.orders | selectattr("status", "ne", "cancelled") | list %}
+                            <li class="timeline-item
+                                {% if slot.is_blocked %}timeline-blocked
+                                {% elif busy_orders %}timeline-busy
+                                {% else %}timeline-free{% endif %}">
+                                <div class="timeline-time">
+                                    {{ slot.start_time.strftime("%H:%M") }}
+                                    <div class="timeline-time-end">{{ slot.end_time.strftime("%H:%M") }}</div>
+                                </div>
+                                <div class="timeline-body">
+                                    {% if slot.is_blocked %}
+                                        <div class="fw-semibold text-muted">
+                                            <i class="bi bi-lock-fill me-1"></i>Слот заблокирован
+                                        </div>
+                                    {% elif busy_orders %}
+                                        {% for o in busy_orders %}
+                                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                                <div>
+                                                    <span class="fw-semibold">{{ o.service.name }}</span>
+                                                    <span class="text-muted">·</span>
+                                                    {{ o.car_brand }} {{ o.car_model }}
+                                                    {% if o.car_number %}
+                                                        <span class="text-muted small">({{ o.car_number }})</span>
+                                                    {% endif %}
+                                                    <div class="small text-muted">
+                                                        <i class="bi bi-person me-1"></i>{{ o.user.name or o.user.email }}
+                                                        {% if o.master %}
+                                                            <span class="ms-2"><i class="bi bi-tools me-1"></i>{{ o.master }}</span>
+                                                        {% endif %}
+                                                    </div>
+                                                </div>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <span class="badge
+                                                        {% if o.status == 'new' %}bg-secondary
+                                                        {% elif o.status == 'accepted' %}bg-info text-dark
+                                                        {% elif o.status == 'in_progress' %}bg-warning text-dark
+                                                        {% elif o.status == 'ready' %}bg-primary
+                                                        {% elif o.status == 'completed' %}bg-success
+                                                        {% else %}bg-light text-dark{% endif %}">
+                                                        {{ o.status_label }}
+                                                    </span>
+                                                    <a href="{{ url_for('admin.order_detail', order_id=o.id) }}"
+                                                       class="btn btn-sm btn-outline-secondary">
+                                                        <i class="bi bi-arrow-right"></i>
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <div class="text-muted">
+                                            <i class="bi bi-check2-circle me-1 text-success"></i>Свободно
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-calendar2-x display-5 d-block mb-2 text-muted"></i>
+                        На сегодня слотов нет.
+                        <a href="{{ url_for('admin.slot_new') }}">Добавить</a>.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {# ---------- В работе сейчас + Готовы к выдаче ---------- #}
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0">
+                            <i class="bi bi-gear-wide-connected me-2 text-warning"></i>
+                            В работе сейчас
+                            <span class="badge bg-warning text-dark ms-1">{{ in_progress_orders|length }}</span>
+                        </h6>
+                    </div>
+                    <div class="card-body p-0">
+                        {% if in_progress_orders %}
+                            <ul class="list-group list-group-flush">
+                                {% for o in in_progress_orders %}
+                                    <li class="list-group-item">
+                                        <a href="{{ url_for('admin.order_detail', order_id=o.id) }}"
+                                           class="text-decoration-none text-reset stretched-link">
+                                            <div class="fw-semibold">#{{ o.id }} {{ o.service.name }}</div>
+                                            <div class="small text-muted">
+                                                {{ o.car_brand }} {{ o.car_model }}
+                                                {% if o.master %}· {{ o.master }}{% endif %}
+                                            </div>
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <div class="text-muted p-3 small">Нет заявок в работе.</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0">
+                            <i class="bi bi-bag-check me-2 text-primary"></i>
+                            Готовы к выдаче
+                            <span class="badge bg-primary ms-1">{{ ready_orders|length }}</span>
+                        </h6>
+                    </div>
+                    <div class="card-body p-0">
+                        {% if ready_orders %}
+                            <ul class="list-group list-group-flush">
+                                {% for o in ready_orders %}
+                                    <li class="list-group-item">
+                                        <a href="{{ url_for('admin.order_detail', order_id=o.id) }}"
+                                           class="text-decoration-none text-reset stretched-link">
+                                            <div class="fw-semibold">#{{ o.id }} {{ o.service.name }}</div>
+                                            <div class="small text-muted">
+                                                {{ o.car_brand }} {{ o.car_model }} · {{ o.user.name or o.user.email }}
+                                            </div>
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <div class="text-muted p-3 small">Нет готовых заявок.</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# ========== ПРАВАЯ КОЛОНКА ========== #}
+    <div class="col-xl-5">
+
+        {# ---------- Требуют внимания ---------- #}
+        <div class="card shadow-sm mb-3 attention-card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-bell-fill me-2 text-danger"></i>Требуют внимания
+                    {% if new_orders %}
+                        <span class="badge bg-danger ms-1">{{ new_orders|length }}</span>
+                    {% endif %}
+                </h5>
+                {% if new_orders %}
+                    <a href="{{ url_for('admin.orders_list', status='new') }}" class="btn btn-sm btn-link">Все →</a>
+                {% endif %}
+            </div>
+            <div class="card-body p-0">
+                {% if new_orders %}
+                    <ul class="list-group list-group-flush">
+                        {% for o in new_orders %}
+                            <li class="list-group-item attention-item">
+                                <div class="d-flex justify-content-between align-items-start mb-1">
+                                    <div>
+                                        <div class="fw-semibold">
+                                            #{{ o.id }} · {{ o.service.name }}
+                                        </div>
+                                        <div class="small text-muted">
+                                            <i class="bi bi-calendar3 me-1"></i>{{ o.slot.date.strftime("%d.%m.%Y") }}
+                                            {{ o.slot.start_time.strftime("%H:%M") }}
+                                            <span class="ms-2"><i class="bi bi-car-front me-1"></i>{{ o.car_brand }} {{ o.car_model }}</span>
+                                        </div>
+                                        <div class="small text-muted">
+                                            <i class="bi bi-person me-1"></i>{{ o.user.name or o.user.email }}
+                                            {% if o.user.phone %}
+                                                · <a href="tel:{{ o.user.phone }}" class="text-decoration-none">{{ o.user.phone }}</a>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-2 mt-2">
+                                    <form method="post"
+                                          action="{{ url_for('admin.order_quick_accept', order_id=o.id) }}"
+                                          class="d-inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button class="btn btn-sm btn-success">
+                                            <i class="bi bi-check-lg me-1"></i>Принять
+                                        </button>
+                                    </form>
+                                    <a href="{{ url_for('admin.order_detail', order_id=o.id) }}"
+                                       class="btn btn-sm btn-outline-secondary">
+                                        Подробнее
+                                    </a>
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-check2-all display-5 d-block mb-2 text-success"></i>
+                        Все новые заявки обработаны 🎉
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {# ---------- Быстрые действия ---------- #}
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="bi bi-lightning-charge me-2 text-warning"></i>Быстрые действия</h6>
+            </div>
+            <div class="card-body">
+                <div class="quick-actions">
+                    <a href="{{ url_for('admin.slot_new') }}" class="quick-action">
+                        <i class="bi bi-calendar-plus"></i>
+                        <span>Добавить слот</span>
+                    </a>
+                    <a href="{{ url_for('admin.service_new') }}" class="quick-action">
+                        <i class="bi bi-plus-square"></i>
+                        <span>Новая услуга</span>
+                    </a>
+                    <a href="{{ url_for('admin.orders_list') }}" class="quick-action">
+                        <i class="bi bi-list-ul"></i>
+                        <span>Все заявки</span>
+                    </a>
+                    <a href="{{ url_for('admin.stats') }}" class="quick-action">
+                        <i class="bi bi-graph-up-arrow"></i>
+                        <span>Статистика</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        {# ---------- Последние клиенты ---------- #}
+        <div class="card shadow-sm mb-3">
+            <div class="card-header bg-white">
+                <h6 class="mb-0">
+                    <i class="bi bi-person-plus me-2 text-info"></i>Новые клиенты
+                </h6>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_clients %}
+                    <ul class="list-group list-group-flush">
+                        {% for c in recent_clients %}
+                            <li class="list-group-item d-flex align-items-center">
+                                {% if c.avatar_filename %}
+                                    <img src="{{ url_for('static', filename='uploads/avatars/' ~ c.avatar_filename) }}"
+                                         alt="" class="recent-avatar me-2">
+                                {% else %}
+                                    <div class="recent-avatar recent-avatar-placeholder me-2">
+                                        {{ (c.name or c.email)[0] | upper }}
+                                    </div>
+                                {% endif %}
+                                <div class="flex-grow-1">
+                                    <div class="fw-semibold">{{ c.name or "—" }}</div>
+                                    <div class="small text-muted">{{ c.email }}</div>
+                                </div>
+                                <div class="small text-muted">
+                                    {{ c.created_at.strftime("%d.%m") }}
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div class="text-muted p-3 small">Клиенты ещё не регистрировались.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        {# ---------- Последний отзыв ---------- #}
+        {% if latest_review %}
+            <div class="card shadow-sm">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0"><i class="bi bi-chat-quote me-2 text-success"></i>Последний отзыв</h6>
+                    <a href="{{ url_for('client.reviews') }}" class="btn btn-sm btn-link">Все отзывы →</a>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-1">
+                        <div class="fw-semibold">{{ latest_review.author_name }}</div>
+                        <div class="text-warning">
+                            {% for _ in range(latest_review.rating) %}<i class="bi bi-star-fill"></i>{% endfor %}
+                            {% for _ in range(5 - latest_review.rating) %}<i class="bi bi-star text-muted"></i>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="text-muted small mb-2">{{ latest_review.created_at.strftime("%d.%m.%Y") }}</div>
+                    <p class="mb-0 review-text">{{ latest_review.text }}</p>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

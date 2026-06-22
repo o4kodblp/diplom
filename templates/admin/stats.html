@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% block title %}Статистика — админ{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h2 class="mb-0"><i class="bi bi-graph-up-arrow me-2 text-warning"></i>Статистика</h2>
+    <div class="text-muted small">
+        Данные обновлены: {{ now_str if now_str else '' }}
+        <span class="ms-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary"
+                    onclick="window.print()">
+                <i class="bi bi-printer"></i> Печать
+            </button>
+        </span>
+    </div>
+</div>
+
+{# ========== KPI карточки ========== #}
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card kpi-primary">
+            <div class="kpi-icon"><i class="bi bi-clipboard-data"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-label">Всего заявок</div>
+                <div class="kpi-value">{{ total_orders }}</div>
+                <div class="kpi-sub">
+                    <span class="text-warning"><i class="bi bi-hourglass-split"></i> {{ in_work_orders }} в работе</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card kpi-success">
+            <div class="kpi-icon"><i class="bi bi-check2-circle"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-label">Выполнено</div>
+                <div class="kpi-value">{{ completed_orders }}</div>
+                <div class="kpi-sub">
+                    {% if cancelled_orders %}
+                        <span class="text-danger">
+                            <i class="bi bi-x-circle"></i> Отменено: {{ cancelled_orders }}
+                        </span>
+                    {% else %}
+                        <span class="text-muted">Отказов нет</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card kpi-accent">
+            <div class="kpi-icon"><i class="bi bi-cash-coin"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-label">Выручка (оценка)</div>
+                <div class="kpi-value">{{ "{:,.0f}".format(revenue).replace(",", " ") }} ₽</div>
+                <div class="kpi-sub text-muted">
+                    Средний чек: {{ "{:,.0f}".format(avg_check).replace(",", " ") }} ₽
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card kpi-info">
+            <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
+            <div class="kpi-body">
+                <div class="kpi-label">Активные клиенты</div>
+                <div class="kpi-value">{{ active_clients }}</div>
+                <div class="kpi-sub text-muted">из {{ total_clients }} зарегистрированных</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ========== График заявок по дням ========== #}
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-bar-chart-line me-2"></i>Заявки за последние 14 дней</h5>
+        <span class="badge bg-light text-dark">по дате записи</span>
+    </div>
+    <div class="card-body">
+        <div style="position: relative; height: 280px;">
+            <canvas id="dailyChart"></canvas>
+        </div>
+    </div>
+</div>
+
+{# ========== Статусы + Топ услуг ========== #}
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="bi bi-pie-chart me-2"></i>Заявки по статусам</h5>
+            </div>
+            <div class="card-body">
+                {% if total_orders %}
+                    <div class="row align-items-center g-3">
+                        <div class="col-md-6">
+                            <div style="position: relative; height: 220px;">
+                                <canvas id="statusChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <ul class="list-unstyled mb-0 status-legend">
+                                {% for s in status_breakdown %}
+                                    <li class="d-flex align-items-center mb-2">
+                                        <span class="status-dot" style="background: {{ s.color }};"></span>
+                                        <span class="flex-grow-1">{{ s.label }}</span>
+                                        <span class="fw-bold ms-2">{{ s.count }}</span>
+                                        <span class="text-muted small ms-2" style="min-width: 48px; text-align: right;">{{ s.percent }}%</span>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0 text-center py-5">
+                        <i class="bi bi-inbox display-4 d-block mb-2"></i>
+                        Заявок пока нет.
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="bi bi-trophy me-2"></i>Популярные услуги (топ-5)</h5>
+            </div>
+            <div class="card-body">
+                {% if popular_services %}
+                    {% for s in popular_services %}
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="fw-semibold">{{ loop.index }}. {{ s.name }}</span>
+                                <span class="badge bg-success rounded-pill">{{ s.count }}</span>
+                            </div>
+                            <div class="progress" style="height: 10px;">
+                                <div class="progress-bar bg-warning" role="progressbar"
+                                     style="width: {{ s.percent }}%;"
+                                     aria-valuenow="{{ s.percent }}" aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted mb-0 text-center py-5">
+                        <i class="bi bi-inbox display-4 d-block mb-2"></i>
+                        Данных пока нет.
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ========== Загрузка слотов ========== #}
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-calendar-week me-2"></i>Загрузка слотов на 7 дней</h5>
+        <span class="badge bg-light text-dark">{{ busy_upcoming }} из {{ total_upcoming }} занято</span>
+    </div>
+    <div class="card-body">
+        <div class="row align-items-stretch g-4">
+            <div class="col-md-3 text-center d-flex flex-column justify-content-center">
+                <div class="load-gauge mx-auto" style="--p: {{ load_percent }};">
+                    <div class="load-gauge-inner">
+                        <div class="load-gauge-value">{{ load_percent }}%</div>
+                        <div class="load-gauge-label">занято</div>
+                    </div>
+                </div>
+                <div class="mt-3 small text-muted">
+                    Свободно слотов: <strong>{{ free_upcoming }}</strong>
+                </div>
+            </div>
+            <div class="col-md-9">
+                <div class="row g-2">
+                    {% for d in load_breakdown %}
+                        <div class="col">
+                            <div class="day-card text-center">
+                                <div class="day-card-label">{{ d.label }}</div>
+                                <div class="day-bar-wrap">
+                                    <div class="day-bar"
+                                         style="height: {{ d.percent }}%;"
+                                         title="{{ d.busy }}/{{ d.total }}"></div>
+                                </div>
+                                <div class="day-card-count">
+                                    {% if d.total %}
+                                        <strong>{{ d.busy }}</strong>/{{ d.total }}
+                                    {% else %}
+                                        <span class="text-muted">—</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{# Chart.js с CDN — лёгкая и популярная библиотека графиков #}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    // Общие настройки шрифта
+    if (window.Chart) {
+        Chart.defaults.font.family = "'Manrope', sans-serif";
+        Chart.defaults.color = '#6a7180';
+    }
+
+    // ----- Линейный график заявок по дням -----
+    const dailyCtx = document.getElementById('dailyChart');
+    if (dailyCtx && window.Chart) {
+        const labels = {{ daily_labels | tojson }};
+        const data = {{ daily_counts | tojson }};
+        new Chart(dailyCtx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Заявки',
+                    data: data,
+                    backgroundColor: 'rgba(255, 181, 0, 0.85)',
+                    borderColor: '#ffb500',
+                    borderWidth: 0,
+                    borderRadius: 6,
+                    maxBarThickness: 38,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#1a1f2e',
+                        padding: 10,
+                        callbacks: {
+                            label: (ctx) => 'Заявок: ' + ctx.parsed.y
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0 },
+                        grid: { color: 'rgba(0,0,0,0.05)' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
+
+    // ----- Круговая диаграмма статусов -----
+    const statusCtx = document.getElementById('statusChart');
+    if (statusCtx && window.Chart) {
+        const breakdown = {{ status_breakdown | tojson }};
+        // Показываем только статусы с count > 0
+        const items = breakdown.filter(b => b.count > 0);
+        if (items.length) {
+            new Chart(statusCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: items.map(i => i.label),
+                    datasets: [{
+                        data: items.map(i => i.count),
+                        backgroundColor: items.map(i => i.color),
+                        borderWidth: 2,
+                        borderColor: '#fff',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '62%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1a1f2e',
+                            padding: 10,
+                            callbacks: {
+                                label: (ctx) => ' ' + ctx.label + ': ' + ctx.parsed
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    }
+})();
+</script>
+{% endblock %}

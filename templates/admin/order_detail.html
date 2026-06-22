@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Заявка №{{ order.id }}{% endblock %}
+
+{% block content %}
+<a href="{{ url_for('admin.orders_list') }}" class="btn btn-link mb-3">← К списку заявок</a>
+<h2 class="mb-3">Заявка №{{ order.id }}</h2>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Информация</h5>
+                <dl class="row mb-0">
+                    <dt class="col-5">Услуга</dt>
+                    <dd class="col-7">{{ order.service.name }}</dd>
+
+                    <dt class="col-5">Дата/время</dt>
+                    <dd class="col-7">
+                        {{ order.slot.date.strftime("%d.%m.%Y") }},
+                        {{ order.slot.start_time.strftime("%H:%M") }}–{{ order.slot.end_time.strftime("%H:%M") }}
+                    </dd>
+
+                    <dt class="col-5">Клиент</dt>
+                    <dd class="col-7">{{ order.user.name or "—" }}</dd>
+
+                    <dt class="col-5">Email</dt>
+                    <dd class="col-7">{{ order.user.email }}</dd>
+
+                    <dt class="col-5">Телефон</dt>
+                    <dd class="col-7">{{ order.user.phone or "—" }}</dd>
+
+                    <dt class="col-5">Авто</dt>
+                    <dd class="col-7">{{ order.car_brand }} {{ order.car_model }}</dd>
+
+                    <dt class="col-5">Госномер</dt>
+                    <dd class="col-7">{{ order.car_number or "—" }}</dd>
+
+                    <dt class="col-5">Создана</dt>
+                    <dd class="col-7">{{ order.created_at.strftime("%d.%m.%Y %H:%M") }}</dd>
+                </dl>
+
+                {% if order.comment %}
+                    <hr>
+                    <h6>Комментарий клиента</h6>
+                    <p class="mb-0">{{ order.comment }}</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Управление</h5>
+                <form method="post" novalidate>
+                    {{ form.hidden_tag() }}
+                    <div class="mb-3">
+                        {{ form.status.label(class="form-label") }}
+                        {{ form.status(class="form-select") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ form.master.label(class="form-label") }}
+                        {{ form.master(class="form-control", placeholder="Имя мастера") }}
+                    </div>
+                    {{ form.submit(class="btn btn-primary") }}
+                </form>
+
+                <hr>
+                <form method="post" action="{{ url_for('admin.order_delete', order_id=order.id) }}"
+                      onsubmit="return confirm('Удалить заявку №{{ order.id }}?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-outline-danger">Удалить заявку</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

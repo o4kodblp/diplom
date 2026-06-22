@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Отзывы клиентов{% endblock %}
+
+{% block content %}
+<div class="text-center mb-5 mt-3">
+    <h1 class="fw-bold"><i class="bi bi-chat-quote-fill text-warning me-2"></i>Отзывы клиентов</h1>
+    {% if avg_rating %}
+        <p class="text-muted mb-0">
+            Средняя оценка:
+            <span class="fw-bold text-dark">{{ avg_rating }}</span> / 5
+            — на основе {{ reviews|length }}
+            {% set n = reviews|length %}
+            {% if n % 10 == 1 and n % 100 != 11 %}отзыва{% elif n % 10 in [2,3,4] and n % 100 not in [12,13,14] %}отзывов{% else %}отзывов{% endif %}
+        </p>
+    {% else %}
+        <p class="text-muted">Пока нет ни одного отзыва. Будьте первым!</p>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    {# ===== Левая колонка: список отзывов ===== #}
+    <div class="col-lg-7">
+        {% if reviews %}
+            {% for r in reviews %}
+                <div class="card shadow-sm mb-3">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="fw-semibold">
+                                    <i class="bi bi-person-circle text-muted me-1"></i>{{ r.author_name }}
+                                </div>
+                                <div class="text-warning" style="letter-spacing:2px;">
+                                    {% for _ in range(r.rating) %}★{% endfor %}{% for _ in range(5 - r.rating) %}<span class="text-muted">☆</span>{% endfor %}
+                                </div>
+                            </div>
+                            <small class="text-muted">{{ r.created_at.strftime("%d.%m.%Y") }}</small>
+                        </div>
+                        <p class="mt-2 mb-0">{{ r.text }}</p>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="alert alert-info">Отзывов пока нет.</div>
+        {% endif %}
+    </div>
+
+    {# ===== Правая колонка: форма ===== #}
+    <div class="col-lg-5">
+        <div class="card shadow-sm sticky-lg-top" style="top: 90px;">
+            <div class="card-body">
+                <h5 class="card-title mb-3">
+                    <i class="bi bi-pencil-square text-warning me-1"></i>Оставить отзыв
+                </h5>
+                {% if current_user.is_authenticated and not current_user.is_admin %}
+                    <form method="POST" novalidate>
+                        {{ form.hidden_tag() }}
+                        <div class="mb-3">
+                            {{ form.rating.label(class="form-label") }}
+                            {{ form.rating(class="form-select") }}
+                            {% for err in form.rating.errors %}
+                                <div class="text-danger small">{{ err }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="mb-3">
+                            {{ form.text.label(class="form-label") }}
+                            {{ form.text(class="form-control", rows=5, placeholder="Расскажите, как прошёл ремонт...") }}
+                            {% for err in form.text.errors %}
+                                <div class="text-danger small">{{ err }}</div>
+                            {% endfor %}
+                        </div>
+                        {{ form.submit(class="btn btn-warning fw-semibold w-100") }}
+                    </form>
+                {% elif current_user.is_authenticated and current_user.is_admin %}
+                    <p class="text-muted small mb-0">
+                        Администратор не оставляет отзывы. Войдите как клиент.
+                    </p>
+                {% else %}
+                    <p class="text-muted small">
+                        Чтобы оставить отзыв, нужно войти в аккаунт.
+                    </p>
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-warning fw-semibold w-100 mb-2">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>Войти
+                    </a>
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-outline-secondary w-100">
+                        Зарегистрироваться
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
